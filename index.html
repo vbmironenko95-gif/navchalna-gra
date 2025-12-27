@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<title>Навчальна гра</title>
+<style>
+body{margin:0; background:#eaeaea; font-family:Arial,sans-serif;}
+.top{display:flex; align-items:center; gap:20px; padding:10px 20px;}
+.dice-wrap{perspective:600px;}
+.dice{width:60px; height:60px; position:relative; transform-style:preserve-3d; transition:transform 1s; cursor:pointer;}
+.face{position:absolute; width:60px; height:60px; background:#ffd700; border:2px solid #000; display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr); padding:6px;}
+.dot{width:8px; height:8px; background:#000; border-radius:50%; margin:auto;}
+.front{transform:translateZ(30px);} .back{transform:rotateY(180deg) translateZ(30px);} .right{transform:rotateY(90deg) translateZ(30px);} .left{transform:rotateY(-90deg) translateZ(30px);} .topf{transform:rotateX(90deg) translateZ(30px);} .bottom{transform:rotateX(-90deg) translateZ(30px);}
+.game{width:900px; height:500px; margin:10px auto; position:relative; background:url("https://i.pinimg.com/1200x/4d/0a/eb/4d0aebd980819b7a4304afc78e85b3a9.jpg") center/cover; border:3px solid #000;}
+.cell{position:absolute; width:36px; height:36px; border-radius:50%; background:#fff; border:2px solid #000; display:flex; align-items:center; justify-content:center; font-size:14px; text-align:center;}
+.active{background:#3cb371 !important;}
+.tokens{position:absolute; left:-80px; top:80px; display:flex; flex-direction:column; gap:10px;}
+.token{width:30px; height:30px; border-radius:50%; cursor:pointer; display:flex; align-items:center; justify-content:center; font-weight:bold; color:#fff; font-size:16px;}
+.red{background:red;} .blue{background:blue;} .green{background:green;} .orange{background:orange;} .purple{background:purple;}
+</style>
+</head>
+<body>
+
+<div class="top">
+    <!-- Хатинка — діюча кнопка -->
+    <img id="homeBtn" src="https://copilot.microsoft.com/th/id/BCO.b42e94e3-aafe-4036-8249-3092bdddf167.png" 
+         style="width:60px; height:60px; cursor:pointer;" title="Повернути фішки">
+
+    <!-- Кубик -->
+    <div class="dice-wrap">
+        <div class="dice" id="dice"></div>
+    </div>
+</div>
+
+<div class="game" id="game">
+    <div class="tokens" id="tokens"></div>
+</div>
+
+<script>
+/* ---------- КУБИК ---------- */
+const dice=document.getElementById("dice");
+const dots=[[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]];
+["front","back","right","left","topf","bottom"].forEach((cls,i)=>{
+    const f=document.createElement("div"); f.className="face "+cls;
+    for(let j=0;j<9;j++){const d=document.createElement("div"); if(dots[i].includes(j)) d.className="dot"; f.appendChild(d);}
+    dice.appendChild(f);
+});
+dice.onclick=()=>{
+    const value=Math.floor(Math.random()*6)+1;
+    const rot={1:"rotateX(0) rotateY(0)",2:"rotateX(0) rotateY(180deg)",3:"rotateX(0) rotateY(90deg)",4:"rotateX(0) rotateY(-90deg)",5:"rotateX(-90deg) rotateY(0)",6:"rotateX(90deg) rotateY(0)"};
+    dice.style.transform=rot[value];
+};
+
+/* ---------- КРУЖЕЧКИ ---------- */
+const game = document.getElementById("game"); 
+const cells = [];
+
+for(let i=1; i<=28; i++){
+    const c = document.createElement("div"); 
+    c.className = "cell";
+    c.textContent = i;
+
+    const row = Math.floor((i-1)/7);
+    const col = row%2===0 ? (i-1)%7 : 6-(i-1)%7;
+
+    c.style.left = 80 + col*110 + "px";
+    c.style.top = 380 - row*90 + "px";
+
+    game.appendChild(c);
+    cells.push(c);
+
+    // Підписи СТАРТ і ФІНІШ під кружечками
+    if(i===1 || i===28){
+        const label = document.createElement("div");
+        label.style.position = "absolute";
+        label.style.left = (80 + col*110 - 5) + "px";
+        label.style.top = (380 - row*90 + 40) + "px"; 
+        label.style.fontSize = "14px";
+        label.style.fontWeight = "bold";
+        label.style.color = "#FFD700";
+        label.style.textShadow = "1px 1px 2px #000";
+        label.textContent = i===1 ? "СТАРТ" : "ФІНІШ";
+        game.appendChild(label);
+    }
+}
+
+/* ---------- ФІШКИ ---------- */
+const tokensBox = document.getElementById("tokens");
+const colors = ["red","blue","green","orange","purple"];
+
+colors.forEach((color,index)=>{
+    const t = document.createElement("div");
+    t.className = "token "+color;
+    t.textContent = index+1;
+    tokensBox.appendChild(t);
+
+    t.addEventListener('mousedown', function(e){
+        e.preventDefault();
+        const rect = game.getBoundingClientRect();
+        let shiftX = e.clientX - t.getBoundingClientRect().left;
+        let shiftY = e.clientY - t.getBoundingClientRect().top;
+        t.style.position = 'absolute';
+        t.style.zIndex = 1000;
+        game.appendChild(t);
+
+        function moveAt(pageX,pageY){
+            t.style.left = pageX - rect.left - shiftX + 'px';
+            t.style.top = pageY - rect.top - shiftY + 'px';
+        }
+
+        function onMouseMove(e){
+            moveAt(e.pageX,e.pageY);
+        }
+
+        document.addEventListener('mousemove', onMouseMove);
+
+        t.onmouseup = function(){
+            document.removeEventListener('mousemove', onMouseMove);
+            t.onmouseup = null;
+
+            // Перевірка попадання на кружечок
+            cells.forEach(c=>{
+                const cellX = parseFloat(c.style.left)+18;
+                const cellY = parseFloat(c.style.top)+18;
+                const x = parseFloat(t.style.left)+15;
+                const y = parseFloat(t.style.top)+15;
+                const distance = Math.sqrt((x-cellX)**2 + (y-cellY)**2);
+                if(distance < 18){ 
+                    c.classList.add('active'); 
+                }
+            });
+        };
+    });
+    t.ondragstart = () => false;
+});
+
+/* ---------- ХАТИНКА ---------- */
+document.getElementById("homeBtn").onclick = () => {
+    document.querySelectorAll(".token").forEach(t=>{
+        t.style.position = "static";
+        t.style.left = "";
+        t.style.top = "";
+    });
+    cells.forEach(c => c.classList.remove("active"));
+};
+</script>
+
+</body>
+</html>
